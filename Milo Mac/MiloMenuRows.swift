@@ -328,6 +328,15 @@ private enum NowPlayingMetrics {
     static let badgeCornerRadius: CGFloat = 6
     /// The badge's inset from the cover art's bottom and right edges.
     static let badgeInset: CGFloat = 2
+    /// The pill naming the other Spotify device a track plays on (`NowPlayingInfo.elsewhere`),
+    /// above the title: a size smaller than the title, its icon in a fixed slot so a phone and a
+    /// laptop start the name at the same x, and `PlayingBars` in that slot while it plays.
+    static let pillTextSize: CGFloat = 10
+    static let pillIconSize: CGFloat = 10
+    static let pillIconSlot: CGFloat = 12
+    static let pillGap: CGFloat = 4
+    static let pillHPadding: CGFloat = 6
+    static let pillVPadding: CGFloat = 2
     /// The minimum text → buttons gap, before the fade hides it.
     static let textControlsGap: CGFloat = 8
 
@@ -373,21 +382,25 @@ struct NowPlayingRow: View {
     /// Radio has neither a real pause nor a next song: a single stop/restart button, distinct from
     /// the generic play-pause/next pair of the other sources — see
     /// `MiloStore.toggleRadioNowPlaying`.
+    /// A track playing on another Spotify device has one button, too: play brings it here
+    /// (`MiloStore.takeOverRemote`), nothing else applies to it.
     private enum Controls {
         case none
         case radioToggle
+        case takeOver
         case pauseResume(hasNext: Bool)
 
         var count: Int {
             switch self {
             case .none: return 0
-            case .radioToggle: return 1
+            case .radioToggle, .takeOver: return 1
             case .pauseResume(let hasNext): return hasNext ? 2 : 1
             }
         }
     }
 
     private var controls: Controls {
+        if info.elsewhere != nil { return store.nowPlayingCanTakeOver ? .takeOver : .none }
         if store.state?.source == "radio" { return store.radioSupportsToggle ? .radioToggle : .none }
         guard store.nowPlayingSupportsPauseResume else { return .none }
         return .pauseResume(hasNext: store.nowPlayingSupportsNext)
@@ -404,6 +417,12 @@ struct NowPlayingRow: View {
                 .padding(.trailing, NowPlayingMetrics.artworkTextGap)
 
             VStack(alignment: .leading, spacing: 2) {
+                // Where the track plays, above it.
+                if let elsewhere = info.elsewhere {
+                    DevicePill(elsewhere: elsewhere, width: textWidth)
+                        .padding(.bottom, 1)
+                }
+
                 FadingText(text: info.title, weight: .semibold, size: NowPlayingMetrics.textSize,
                            dimmed: false, width: textWidth, fade: NowPlayingMetrics.textFade)
 
@@ -427,6 +446,22 @@ struct NowPlayingRow: View {
                         size: NowPlayingMetrics.controlSize,
                         action: store.toggleRadioNowPlaying
                     )
+
+                case .takeOver:
+                    if store.isTakingOver {
+                        ProgressView()
+                            .controlSize(.small)
+                            .scaleEffect(0.8)
+                            .frame(width: NowPlayingMetrics.controlSize, height: NowPlayingMetrics.controlSize)
+                    } else {
+                        NowPlayingControlButton(
+                            systemName: "play.fill",
+                            iconSize: NowPlayingMetrics.playPauseIconSize,
+                            size: NowPlayingMetrics.controlSize,
+                            label: L("player.takeOver"),
+                            action: store.takeOverRemote
+                        )
+                    }
 
                 case .pauseResume(let hasNext):
                     NowPlayingControlButton(
@@ -452,15 +487,112 @@ struct NowPlayingRow: View {
     }
 }
 
+/// The other Spotify device a track plays on, as a pill: its icon — or, while it plays,
+/// `PlayingBars` — then its name, which truncates rather than push the pill past `width`, the
+/// text column's.
+private struct DevicePill: View {
+    let elsewhere: NowPlayingInfo.Elsewhere
+    let width: CGFloat
+
+    var body: some View {
+        HStack(spacing: NowPlayingMetrics.pillGap) {
+            Group {
+                if elsewhere.isPlaying {
+                    PlayingBars(size: NowPlayingMetrics.pillIconSize)
+                } else {
+                    Image(systemName: elsewhere.symbolName)
+                        .font(.system(size: NowPlayingMetrics.pillIconSize, weight: .medium))
+                }
+            }
+            .frame(width: NowPlayingMetrics.pillIconSlot, height: NowPlayingMetrics.pillIconSlot)
+            .accessibilityHidden(true)
+
+            Text(elsewhere.deviceName)
+                .font(.system(size: NowPlayingMetrics.pillTextSize, weight: .medium))
+                .lineLimit(1)
+                .truncationMode(.tail)
+        }
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, NowPlayingMetrics.pillHPadding)
+        .padding(.vertical, NowPlayingMetrics.pillVPadding)
+        .background(Capsule().fill(.quaternary))
+        // A fixed width, like the title's and the artist's (FadingText): the row's HStack
+        // proposes the text column less than those lines take, and a pill free to fit that
+        // proposal cut short names ("Mac mini…") with room to spare. It still hugs its content
+        // (the capsule is drawn before this frame) and truncates only past the column.
+        .frame(width: width, alignment: .leading)
+    }
+}
+
+/// Music playing: four rounded bars rising and falling about their middle, each on its own
+/// period so the four never fall back into step and the motion reads as sound rather than as a
+/// loop. In a `size` × `size` box, in the foreground style, so it stands in for an icon. Milō's
+/// screen draws the same four bars from the same table (`PlayingBars.vue`). Nothing here follows
+/// the audio itself: what a device elsewhere plays never passes through Milō.
+struct PlayingBars: View {
+    let size: CGFloat
+
+    /// Reduce Motion: the bars stand at their rest heights, still saying that something plays.
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Each bar: its period (s), where it starts in it (a fraction), the two heights it moves
+    /// between, and the one it stands at when nothing moves it (fractions of the box).
+    private static let bars: [(period: Double, phase: Double, low: Double, high: Double, rest: Double)] = [
+        (1.30, 0.0, 0.35, 0.85, 0.6),
+        (1.01, 0.4, 0.3, 1.0, 1.0),
+        (1.57, 0.15, 0.4, 0.75, 0.45),
+        (1.16, 0.65, 0.3, 0.9, 0.8),
+    ]
+
+    var body: some View {
+        if reduceMotion {
+            bars { Self.bars[$0].rest }
+        } else {
+            TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
+                let now = context.date.timeIntervalSinceReferenceDate
+                bars { index in
+                    let bar = Self.bars[index]
+                    // Low → high → low on an ease-in-out, as the frontend's keyframes run it.
+                    let cycle = (now / bar.period + bar.phase).truncatingRemainder(dividingBy: 1)
+                    return bar.low + (bar.high - bar.low) * (0.5 - 0.5 * cos(2 * .pi * cycle))
+                }
+            }
+        }
+    }
+
+    /// The four bars at the heights `height(index)` gives, as fractions of the box. Four bars
+    /// of 5/32 of the box with gaps of 1/8 fill it edge to edge.
+    private func bars(height: @escaping (Int) -> Double) -> some View {
+        HStack(spacing: size / 8) {
+            ForEach(Self.bars.indices, id: \.self) { index in
+                Capsule()
+                    .frame(width: size * 5 / 32, height: size * height(index))
+            }
+        }
+        .frame(width: size, height: size)
+    }
+}
+
 /// A control button (play/pause, next, stop/restart) — the same idiom as the multiroom
 /// sub-section's `MuteButton`.
 private struct NowPlayingControlButton: View {
     let systemName: String
     let iconSize: CGFloat
     let size: CGFloat
+    /// What the button does, for a tooltip and VoiceOver, when its icon alone would not say
+    /// it (the take-over's play brings another device's track here).
+    var label: String? = nil
     let action: () -> Void
 
     var body: some View {
+        if let label {
+            button.help(label).accessibilityLabel(label)
+        } else {
+            button
+        }
+    }
+
+    private var button: some View {
         Button(action: action) {
             Image(systemName: systemName)
                 .font(.system(size: iconSize))

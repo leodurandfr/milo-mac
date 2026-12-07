@@ -24,6 +24,9 @@
 // MARK: - CD
 "cd.untitledTrack" = "Track %d";
 
+// MARK: - Spotify
+"player.takeOver" = "Listen on Milō";
+
 // MARK: - Radio
 "radio.noFavorites" = "No favorite stations";
 

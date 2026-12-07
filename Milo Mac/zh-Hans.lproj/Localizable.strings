@@ -24,6 +24,9 @@
 // MARK: - CD
 "cd.untitledTrack" = "曲目 %d";
 
+// MARK: - Spotify
+"player.takeOver" = "在 Milō 上收听";
+
 // MARK: - Radio
 "radio.noFavorites" = "没有喜爱的电台";
 

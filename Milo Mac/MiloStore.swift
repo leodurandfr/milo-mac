@@ -35,8 +35,43 @@ struct NowPlayingInfo: Equatable {
     /// when Radio is playing a recognized song with its own cover art (see
     /// `MiloStore.nowPlayingInfo`). `nil` everywhere else.
     let badgeArtworkURL: URL?
-    /// `session.phase == playing` — loading, paused, connected and a mere resume point are not.
+    /// `session.phase == playing` — loading, paused, connected, a mere resume point and what
+    /// plays on another device are not.
     let isPlaying: Bool
+    /// Set when the row shows what the Spotify account plays on another device rather than
+    /// anything of Milō's own — see `MiloAudioState.spotifyRemote`. `nil` everywhere else.
+    var elsewhere: Elsewhere? = nil
+
+    /// The other Spotify Connect device the row's track plays on, drawn as Spotify draws it, in
+    /// a pill above the title: the kind of device as an icon, then its name — no "Playing on",
+    /// no verb to translate.
+    struct Elsewhere: Equatable {
+        /// As the device's own app names it ("iPhone").
+        let deviceName: String
+        /// Spotify's type for it, lowercased (`MiloAudioState.Details.SpotifyRemote.deviceType`).
+        let deviceType: String
+        /// Whether it plays right now: the pill then draws `PlayingBars` in place of the
+        /// device's icon.
+        var isPlaying = false
+
+        /// One symbol per kind of device, as Spotify gives each its own icon. The same grouping
+        /// as Milō's own screen (`deviceIconOf` in the frontend): every type Spotify defines
+        /// that is not a computer, a phone, a tablet, a screen, a console, a car or a watch is
+        /// something that plays sound — a speaker, a receiver, a dongle, Cast audio — or
+        /// unknown, and gets the speaker.
+        var symbolName: String {
+            switch deviceType {
+            case "computer", "chromebook": return "laptopcomputer"
+            case "smartphone": return "iphone"
+            case "tablet": return "ipad"
+            case "tv", "stb", "cast_video": return "tv"
+            case "game_console": return "gamecontroller"
+            case "automobile", "car_thing": return "car"
+            case "smartwatch": return "applewatch"
+            default: return "hifispeaker"
+            }
+        }
+    }
 
     /// The title of a CD track nothing names (a burned disc, a disc read offline): its number,
     /// in the Mac's language, worded as Milō's own screen words it (`audioSources.cdSource.trackN`
@@ -677,7 +712,8 @@ final class MiloStore {
     /// realtime, Bluetooth without a player, the Mac source) shows no row, and neither does a
     /// connected one that names a title without an artist or a cover — Milō's own screen draws
     /// "Connected to X" there (its D14); an untitled CD track shows its number
-    /// (`NowPlayingInfo.untitledTrack`).
+    /// (`NowPlayingInfo.untitledTrack`). With neither, Spotify's row shows what the account
+    /// plays on another device (`NowPlayingInfo.elsewhere`), which `takeOverRemote` brings here.
     var nowPlaying: NowPlayingInfo? {
         guard let state, isConnected else { return nil }
         return nowPlayingInfo(for: state)
@@ -692,7 +728,9 @@ final class MiloStore {
     /// own, the displayed cover art already IS the station's logo — doubling it up in a badge
     /// would be redundant.
     private func nowPlayingInfo(for state: MiloAudioState) -> NowPlayingInfo? {
-        guard let shown = state.shown(untitledTrack: { NowPlayingInfo.untitledTrack($0) }) else { return nil }
+        guard let shown = state.shown(untitledTrack: { NowPlayingInfo.untitledTrack($0) }) else {
+            return remoteNowPlayingInfo(for: state)
+        }
 
         var trackId: String?
         var badgeArtworkURL: URL?
@@ -712,6 +750,24 @@ final class MiloStore {
             artworkURL: connectionManager.apiService?.nowPlayingArtworkURL(for: shown.artwork),
             badgeArtworkURL: badgeArtworkURL,
             isPlaying: shown.isSession && state.session?.phase == .playing
+        )
+    }
+
+    /// With nothing of Milō's own to show, what the Spotify account plays on another device —
+    /// the last fallback of Milō's own screen (`nowPlayingOf` in the frontend: the session, else
+    /// the resume point, else the remote). Kept out of `MiloAudioState.shown`, which is also the
+    /// lock-screen rule of Milo-iOS. Nothing plays here, so the row is never `isPlaying`.
+    private func remoteNowPlayingInfo(for state: MiloAudioState) -> NowPlayingInfo? {
+        guard let remote = state.spotifyRemote, let title = remote.title, !title.isEmpty else { return nil }
+        return NowPlayingInfo(
+            id: nil,
+            title: title,
+            artist: remote.artist.flatMap { $0.isEmpty ? nil : $0 },
+            artworkURL: connectionManager.apiService?.nowPlayingArtworkURL(for: remote.artwork),
+            badgeArtworkURL: nil,
+            isPlaying: false,
+            elsewhere: .init(deviceName: remote.deviceName, deviceType: remote.deviceType,
+                             isPlaying: !remote.paused)
         )
     }
 
@@ -760,6 +816,45 @@ final class MiloStore {
         Task {
             do { try await apiService.sendPlaybackCommand(command, to: source) }
             catch { NSLog("❌ Now-playing %@ (%@) failed: %@", command, source, error.localizedDescription) }
+        }
+    }
+
+    /// True when the row offers to bring what the Spotify account plays on another device to
+    /// Milō: a remote is published and `controls` lists `take_over`.
+    var nowPlayingCanTakeOver: Bool {
+        state?.spotifyRemote != nil && state?.allows("take_over") == true
+    }
+
+    /// True from a take-over click until the remote leaves the state — see `takeOverRemote`.
+    var isTakingOver: Bool {
+        loadingStates[Self.takeOverLoadingId] == true
+    }
+
+    /// The `loadingStates` key of the take-over spinner. Not a source id, so the source
+    /// spinners (`syncLoadingStatesWithBackend`) never touch it.
+    private static let takeOverLoadingId = "spotify.take_over"
+
+    /// Asks Milō to bring here what the Spotify account plays on another device, at the same
+    /// position (`take_over`). The spinner holds until the remote leaves the state: Milō keeps
+    /// it published while the transfer is under way and drops it the moment the session lands
+    /// here (`syncTakeOverLoading`), or once the other device stops. A refusal clears it at once.
+    func takeOverRemote() {
+        guard let apiService = connectionManager.apiService, nowPlayingCanTakeOver, !isTakingOver else { return }
+        startLoading(for: Self.takeOverLoadingId, timeout: loadingTimeoutDuration)
+        Task {
+            do { try await apiService.sendPlaybackCommand("take_over", to: "spotify") }
+            catch {
+                NSLog("❌ Spotify take_over failed: %@", error.localizedDescription)
+                stopLoading(for: Self.takeOverLoadingId)
+            }
+        }
+    }
+
+    /// Clears the take-over spinner once the remote is gone: the session arrived, the other
+    /// device stopped, or Spotify is no longer the source.
+    private func syncTakeOverLoading(for newState: MiloAudioState) {
+        if isTakingOver && newState.spotifyRemote == nil {
+            stopLoading(for: Self.takeOverLoadingId)
         }
     }
 
@@ -1613,6 +1708,7 @@ final class MiloStore {
             if newState.source == "radio" && radioFavorites == nil {
                 loadRadioFavoritesInBackground()
             }
+            syncTakeOverLoading(for: newState)
             syncMultiroomState(for: newState)
             syncDisplayedNowPlaying(for: newState)
             return true
@@ -1778,6 +1874,7 @@ extension MiloStore: MiloConnectionManagerDelegate {
 
         checkFunctionalityStateChange(newState)
         syncLoadingStatesWithBackend()
+        syncTakeOverLoading(for: newState)
         syncMultiroomState(for: newState)
         syncDisplayedNowPlaying(for: newState)
     }

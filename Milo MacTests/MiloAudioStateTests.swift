@@ -192,6 +192,36 @@ struct MiloAudioStateDecodingTests {
         #expect(malformed.details == nil)
         #expect(malformed.source == "radio")
     }
+
+    @Test("Spotify: what another device plays comes out of details, and is never a session")
+    func spotifyRemote() throws {
+        let elsewhere = try state("""
+        {"source":"spotify","session":null,"controls":["take_over","play_context"],"resume":null,
+         "details":{"kind":"spotify","account":"leo","signing_in":false,"track_uri":null,
+           "remote":{"device_name":"Mac mini de Léo","device_type":"computer","title":"Quem É Você",
+             "artist":"Sreya, Cilon","album":"Quem É Você","artwork":"https://i.scdn.co/image/ab67",
+             "track_uri":"spotify:track:4u7EnebtmKWzUH433cf5Qv","duration_ms":115000,"paused":true,
+             "position":{"ms":3000,"at":1790270000.25,"rate":1.0}}}}
+        """)
+        #expect(elsewhere.session == nil)
+        #expect(elsewhere.shown(untitledTrack: untitled) == nil)
+        #expect(elsewhere.details == .spotify(remote: .init(
+            deviceName: "Mac mini de Léo", deviceType: "computer", title: "Quem É Você",
+            artist: "Sreya, Cilon", album: "Quem É Você", artwork: "https://i.scdn.co/image/ab67",
+            paused: true)))
+
+        let none = try state("""
+        {"source":"spotify","session":null,"controls":[],"resume":null,
+         "details":{"kind":"spotify","account":null,"remote":null}}
+        """)
+        #expect(none.details == .spotify(remote: nil))
+
+        let malformed = try state("""
+        {"source":"spotify","session":null,"controls":[],"resume":null,
+         "details":{"kind":"spotify","remote":{"device_name":null}}}
+        """)
+        #expect(malformed.details == .spotify(remote: nil))
+    }
 }
 
 struct MiloAudioStateDisplayTests {

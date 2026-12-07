@@ -24,6 +24,9 @@
 // MARK: - CD
 "cd.untitledTrack" = "Morceau %d";
 
+// MARK: - Spotify
+"player.takeOver" = "Écouter sur Milō";
+
 // MARK: - Radio
 "radio.noFavorites" = "Aucune station favorite";
 
