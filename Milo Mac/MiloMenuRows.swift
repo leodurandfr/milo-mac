@@ -317,7 +317,7 @@ struct MenuSectionHeader: View {
 
 /// The geometry of the "now playing" row. With no system reference to measure (no native module
 /// has an equivalent): chosen values, like the multiroom sub-section's controls.
-private enum NowPlayingMetrics {
+enum NowPlayingMetrics {
     static let artworkSize: CGFloat = 48
     static let artworkCornerRadius: CGFloat = 8
     /// The cover art → text gap.
@@ -333,10 +333,26 @@ private enum NowPlayingMetrics {
     /// laptop start the name at the same x, and `PlayingBars` in that slot while it plays.
     static let pillTextSize: CGFloat = 10
     static let pillIconSize: CGFloat = 10
-    static let pillIconSlot: CGFloat = 12
+    static let pillIconSlot: CGFloat = 11
     static let pillGap: CGFloat = 4
     static let pillHPadding: CGFloat = 6
-    static let pillVPadding: CGFloat = 2
+    /// The pill's content held to 12 pt (enough for 10 pt text) with 1 pt above and below: the
+    /// pill (14 pt), a title and an artist (15 pt each, 2 pt apart) must fit in the 48 pt the
+    /// row's text column is pinned to, or it clips. Measured by `NowPlayingRowLayoutTests`.
+    static let pillContentHeight: CGFloat = 12
+    static let pillVPadding: CGFloat = 1
+
+    /// The pill's entrance and exit, Milō's own for its source bar (`.source-reveal` in
+    /// PlayerBody.vue): the move on --transition-medium (300 ms, easeOutCubic), the fade on
+    /// --transition-in-out (250 ms), the pill rising as it goes — by 6 pt here against Milō's
+    /// 12 px (--space-03), the panel's text being two thirds the size of the kiosk's.
+    static let pillMove = Animation.timingCurve(0.33, 1, 0.68, 1, duration: 0.3)
+    static let pillFade = Animation.timingCurve(0.5, 0, 0.1, 1, duration: 0.25)
+    /// Computed rather than stored: `AnyTransition` is not `Sendable`, so it cannot be a global.
+    static var pillTransition: AnyTransition {
+        AnyTransition.opacity.animation(pillFade)
+            .combined(with: .offset(y: -6).animation(pillMove))
+    }
     /// The minimum text → buttons gap, before the fade hides it.
     static let textControlsGap: CGFloat = 8
 
@@ -420,7 +436,7 @@ struct NowPlayingRow: View {
                 // Where the track plays, above it.
                 if let elsewhere = info.elsewhere {
                     DevicePill(elsewhere: elsewhere, width: textWidth)
-                        .padding(.bottom, 1)
+                        .transition(NowPlayingMetrics.pillTransition)
                 }
 
                 FadingText(text: info.title, weight: .semibold, size: NowPlayingMetrics.textSize,
@@ -431,6 +447,13 @@ struct NowPlayingRow: View {
                                dimmed: true, width: textWidth, fade: NowPlayingMetrics.textFade)
                 }
             }
+            // The column is pinned to the cover's height, so the pill coming or going (a
+            // take-over landing here) never changes the row's — and so the panel's — height:
+            // the pill, a title and an artist fit in it (pillVPadding). With the height fixed,
+            // its fade and the title recentring are purely graphical, so a SwiftUI animation is
+            // fine here (see "Panel height animations" in CLAUDE.md for why it is not elsewhere).
+            .frame(height: NowPlayingMetrics.artworkSize)
+            .animation(NowPlayingMetrics.pillMove, value: info.elsewhere)
 
             Spacer(minLength: NowPlayingMetrics.textControlsGap)
 
@@ -490,7 +513,7 @@ struct NowPlayingRow: View {
 /// The other Spotify device a track plays on, as a pill: its icon — or, while it plays,
 /// `PlayingBars` — then its name, which truncates rather than push the pill past `width`, the
 /// text column's.
-private struct DevicePill: View {
+struct DevicePill: View {
     let elsewhere: NowPlayingInfo.Elsewhere
     let width: CGFloat
 
@@ -512,6 +535,7 @@ private struct DevicePill: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
         }
+        .frame(height: NowPlayingMetrics.pillContentHeight)
         .foregroundStyle(.secondary)
         .padding(.horizontal, NowPlayingMetrics.pillHPadding)
         .padding(.vertical, NowPlayingMetrics.pillVPadding)
