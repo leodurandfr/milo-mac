@@ -332,6 +332,11 @@ struct MiloPanelView: View {
             FooterRow(title: L("config.settings")) {
                 SettingsWindowPresenter.show(store: store)
             }
+            if UpdateService.isEnabled {
+                FooterRow(title: L("config.check_for_updates")) {
+                    UpdateService.shared.checkForUpdates()
+                }
+            }
             FooterRow(title: L("config.quit")) {
                 NSApplication.shared.terminate(nil)
             }

@@ -25,6 +25,14 @@
     </array>
     <key>CFBundleGetInfoString</key>
     <string>Milo Mac Audio Controller</string>
+    <key>SUFeedURL</key>
+    <string>https://github.com/leodurandfr/milo-mac/releases/latest/download/appcast.xml</string>
+    <key>SUPublicEDKey</key>
+    <string>sA6hegZrGv71WYatxPMlAre8OoWVVHxkHl+oZplB/pw=</string>
+    <key>SUEnableAutomaticChecks</key>
+    <true/>
+    <key>SUScheduledCheckInterval</key>
+    <integer>86400</integer>
     <key>NSLocalNetworkUsageDescription</key>
     <string>Milō needs the local network to discover and control your Milō device (milo.local).</string>
     <key>NSBonjourServices</key>

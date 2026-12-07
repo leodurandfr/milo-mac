@@ -54,6 +54,7 @@
 
 // MARK: - Configuration Menu
 "config.settings" = "设置…";
+"config.check_for_updates" = "检查更新…";
 "config.quit" = "退出";
 
 // MARK: - Settings Window
@@ -70,6 +71,13 @@
 "settings.launch_at_login" = "Mac 启动时运行";
 "settings.volume_hud_all_changes" = "显示音量通知";
 "settings.volume_hud_all_changes.description" = "每次音量变化时，包括 Milō Mac 外部的变化。";
+
+// Updates section
+"settings.updates" = "更新";
+"settings.updates.automatic_check" = "自动检查更新";
+"settings.updates.automatic_download" = "自动下载并安装更新";
+"settings.updates.installed_version" = "已安装版本";
+"settings.updates.check_now" = "立即检查";
 
 // Mac Audio section
 "settings.packet_length" = "数据包长度";

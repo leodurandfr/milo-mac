@@ -127,7 +127,7 @@ See *Concurrency* for the serialization rule on `RocVADDevice` — it is the one
 
 ## Localization
 
-Always use `L("key")` (`LocalizationHelper.swift`) — never `NSLocalizedString` directly. Any new string must be added to **all 8** `*.lproj/Localizable.strings` (`en`, `fr`, `de`, `es`, `it`, `pt-PT`, `hi`, `zh-Hans`). The 8 files are kept byte-aligned: same keys, same order, same `// MARK:` sections, same line numbers (currently 108 lines each). A key-parity diff across them should come back empty.
+Always use `L("key")` (`LocalizationHelper.swift`) — never `NSLocalizedString` directly. Any new string must be added to **all 8** `*.lproj/Localizable.strings` (`en`, `fr`, `de`, `es`, `it`, `pt-PT`, `hi`, `zh-Hans`). The 8 files are kept byte-aligned: same keys, same order, same `// MARK:` sections, same line numbers (currently 116 lines each). A key-parity diff across them should come back empty.
 
 **The Milō web frontend is the reference for wording.** `leodurandfr/Milo` → `frontend/src/locales/*.json` (same 8 languages: `english`, `french`, `german`, `spanish`, `italian`, `portuguese`, `hindi`, `chinese`). When a string names something the web UI also names — a source, a feature, a music-library section, a settings label — reuse the frontend's translation verbatim rather than inventing one. Its conventions apply here too:
 
@@ -200,6 +200,24 @@ There is no CI. After any change to the panel, state handling, or concurrency, a
 4. Open the Radio station list, play a station, come back.
 5. Option-click the menu-bar icon — the footer (Settings, Quit) appears.
 6. Right-Option + ↑/↓ — the volume HUD appears and tracks. **This is the one path that exercises the CGEvent tap**, and it needs Accessibility permission granted to the built binary.
+
+## Updates and releases
+
+**Installed copies update themselves with [Sparkle](https://github.com/sparkle-project/Sparkle)** (SPM, pinned by `Package.resolved`, which `.gitignore` lets through for that reason), the same setup as OCR-Selection. `UpdateService` (one `shared` instance, started at launch) wraps `SPUStandardUpdaterController`; the panel's option-click footer has "Check for Updates…" and Settings an Updates section (automatic check, automatic download, installed version, check now). **The Debug build never starts the updater** (`UpdateService.isEnabled`): the feed serves the Release app, and a build run from DerivedData must not be swapped for it.
+
+- **The feed** is `releases/latest/download/appcast.xml` on this repo's GitHub Releases (`SUFeedURL` in `Milo-Mac-Info.plist`), checked once a day. So **the repo must stay public**, and **every release must carry its own `appcast.xml`**, or installed copies see nothing new.
+- **Each .dmg is signed for Sparkle** with an EdDSA key in the login keychain, Sparkle account `milo-mac`; its public half is `SUPublicEDKey` in `Milo-Mac-Info.plist`. **Losing that key strands every installed copy** (they can no longer verify, so no longer install, a new version): back it up with `generate_keys --account milo-mac -x <file>` (the tool is in DerivedData's `SourcePackages/artifacts/sparkle/Sparkle/bin`).
+- **Sparkle compares `CFBundleVersion`**, which `scripts/release.sh` stamps as the commit count of HEAD — so it always grows. `CURRENT_PROJECT_VERSION` in the project is what a local build carries, not a release.
+- `sparkle:minimumSystemVersion` is 26.0 in every appcast, so a Mac on macOS 15 (the `macOS-15` branch's app) is never offered a build it cannot run.
+- Sparkle cannot see Milō's version. When a release needs a newer Milō, say so at the top of its notes: Sparkle shows them before installing.
+
+**Releasing is one script**, `scripts/release.sh`: archive (Release, universal) → export with Developer ID → notarize and staple the app → put it in `scripts/dmg/template.dmg` (the styled, empty DMG: background, volume icon, Applications link, icon layout by name — so the app must stay `Milō.app`) → sign, notarize and staple the .dmg → sign it for Sparkle and write `dist/appcast.xml` → with `PUBLISH=1`, tag `vX.Y.Z` and create the GitHub Release with both files. Before running it: bump `MARKETING_VERSION` on every target and commit; write the notes (English, the earlier releases' format) to a file. Then:
+
+```
+NOTES_FILE=/path/to/notes.md PUBLISH=1 ./scripts/release.sh
+```
+
+`SKIP_NOTARIZE=1` without `PUBLISH` is a local smoke test. Notarization uses the `milo-notary` notarytool keychain profile; the script holds no secret.
 
 ## Git
 

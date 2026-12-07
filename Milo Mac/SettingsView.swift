@@ -158,6 +158,8 @@ struct SettingsView: View {
 
     @State private var installFailed = false
 
+    @Bindable private var updates = UpdateService.shared
+
     var body: some View {
         Form {
             // MARK: General Section
@@ -206,6 +208,11 @@ struct SettingsView: View {
                 }
             }
 
+            // MARK: Updates Section
+            if UpdateService.isEnabled {
+                updatesSection
+            }
+
             // MARK: Mac Audio Section
             if !vm.rocVADInstalled {
                 macAudioSetupSection
@@ -223,6 +230,27 @@ struct SettingsView: View {
         .onChange(of: store.rocVADNeedsRestart) { _, _ in vm.onNeedsResize?() }
         // Milō's link arriving adds its four rows.
         .onChange(of: vm.rocVADManager?.settings) { _, _ in vm.onNeedsResize?() }
+    }
+
+    // MARK: - Updates
+
+    /// Sparkle's two preferences and a manual check, as in OCR-Selection. Release builds
+    /// only: a Debug build never runs the updater (`UpdateService.isEnabled`).
+    private var updatesSection: some View {
+        Section(L("settings.updates")) {
+            Toggle(L("settings.updates.automatic_check"), isOn: $updates.automaticallyChecksForUpdates)
+            Toggle(L("settings.updates.automatic_download"), isOn: $updates.automaticallyDownloadsUpdates)
+                .disabled(!updates.automaticallyChecksForUpdates)
+            LabeledContent {
+                Button(L("settings.updates.check_now")) {
+                    updates.checkForUpdates()
+                }
+                .disabled(!updates.canCheckForUpdates)
+            } label: {
+                Text(L("settings.updates.installed_version"))
+                Text(updates.installedVersion)
+            }
+        }
     }
 
     // MARK: - Accessibility permission

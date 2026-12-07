@@ -2,6 +2,10 @@
 *.xcodeproj/*
 !*.xcodeproj/project.pbxproj
 !*.xcodeproj/xcshareddata/
+# Package.resolved pins Sparkle's version: it lives in the workspace's shared data.
+!*.xcodeproj/project.xcworkspace/
+*.xcodeproj/project.xcworkspace/*
+!*.xcodeproj/project.xcworkspace/xcshareddata/
 !*.xcworkspace/contents.xcworkspacedata
 *.xcuserstate
 *.xcuserdatad
@@ -9,6 +13,7 @@
 
 # Build products
 build/
+dist/
 DerivedData/
 
 # Archives
@@ -16,6 +21,8 @@ DerivedData/
 
 # Release packages, built outside the repo and attached to a GitHub release
 *.dmg
+# …except the empty, styled DMG scripts/release.sh puts each release's app into.
+!scripts/dmg/template.dmg
 
 # CocoaPods
 Pods/

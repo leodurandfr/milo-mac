@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		B39E9F462E28EF9600CDCA62 /* .gitignore in Resources */ = {isa = PBXBuildFile; fileRef = B39E9F442E28EF8F00CDCA62 /* .gitignore */; };
+		D5A11E000000000000000001 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = D5A11E000000000000000003 /* Sparkle */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -79,6 +80,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				D5A11E000000000000000001 /* Sparkle in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -142,6 +144,7 @@
 			);
 			name = "Milo Mac";
 			packageProductDependencies = (
+				D5A11E000000000000000003 /* Sparkle */,
 			);
 			productName = "Milo Mac";
 			productReference = B3A7E0552E216D2400785117 /* Milo Mac.app */;
@@ -233,6 +236,7 @@
 			mainGroup = B3A7E04C2E216D2400785117;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
+				D5A11E000000000000000002 /* XCRemoteSwiftPackageReference "Sparkle" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = B3A7E0562E216D2400785117 /* Products */;
@@ -639,6 +643,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		D5A11E000000000000000002 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.6.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		D5A11E000000000000000003 /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = D5A11E000000000000000002 /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = B3A7E04D2E216D2400785117 /* Project object */;
 }

@@ -54,6 +54,7 @@
 
 // MARK: - Configuration Menu
 "config.settings" = "Configurações…";
+"config.check_for_updates" = "Procurar atualizações…";
 "config.quit" = "Sair";
 
 // MARK: - Settings Window
@@ -70,6 +71,13 @@
 "settings.launch_at_login" = "Iniciar ao arrancar o Mac";
 "settings.volume_hud_all_changes" = "Mostrar a notificação de volume";
 "settings.volume_hud_all_changes.description" = "Em cada alteração, incluindo as efetuadas fora do Milō Mac.";
+
+// Updates section
+"settings.updates" = "Atualizações";
+"settings.updates.automatic_check" = "Procurar atualizações automaticamente";
+"settings.updates.automatic_download" = "Transferir e instalar atualizações automaticamente";
+"settings.updates.installed_version" = "Versão instalada";
+"settings.updates.check_now" = "Procurar agora";
 
 // Mac Audio section
 "settings.packet_length" = "Tamanho do pacote";

@@ -83,6 +83,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Driver setup in the background, never blocking the UI.
         store.prepareRocVADIfInstalled()
 
+        // Starts Sparkle (Release builds only), which schedules the daily update check.
+        _ = UpdateService.shared
+
         NSLog("✅ Milō Mac ready")
     }
 

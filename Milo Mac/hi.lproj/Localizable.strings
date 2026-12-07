@@ -54,6 +54,7 @@
 
 // MARK: - Configuration Menu
 "config.settings" = "सेटिंग्स…";
+"config.check_for_updates" = "अपडेट की जाँच करें…";
 "config.quit" = "बाहर निकलें";
 
 // MARK: - Settings Window
@@ -70,6 +71,13 @@
 "settings.launch_at_login" = "Mac स्टार्टअप पर लॉन्च करें";
 "settings.volume_hud_all_changes" = "वॉल्यूम सूचना दिखाएँ";
 "settings.volume_hud_all_changes.description" = "हर बदलाव पर, Milō Mac के बाहर किए गए बदलावों सहित।";
+
+// Updates section
+"settings.updates" = "अपडेट";
+"settings.updates.automatic_check" = "अपडेट की अपने-आप जाँच करें";
+"settings.updates.automatic_download" = "अपडेट अपने-आप डाउनलोड और इंस्टॉल करें";
+"settings.updates.installed_version" = "इंस्टॉल किया गया वर्शन";
+"settings.updates.check_now" = "अभी जाँचें";
 
 // Mac Audio section
 "settings.packet_length" = "पैकेट लंबाई";
