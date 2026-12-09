@@ -78,6 +78,9 @@
 "settings.updates.automatic_download" = "自动下载并安装更新";
 "settings.updates.installed_version" = "已安装版本";
 "settings.updates.check_now" = "立即检查";
+"settings.updates.up_to_date" = "Milō 已是最新版本";
+"settings.updates.available" = "新版本 %@ 可用";
+"settings.updates.update" = "更新…";
 
 // Mac Audio section
 "settings.packet_length" = "数据包长度";

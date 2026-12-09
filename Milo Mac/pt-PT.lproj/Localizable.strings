@@ -78,6 +78,9 @@
 "settings.updates.automatic_download" = "Transferir e instalar atualizações automaticamente";
 "settings.updates.installed_version" = "Versão instalada";
 "settings.updates.check_now" = "Procurar agora";
+"settings.updates.up_to_date" = "O Milō está atualizado";
+"settings.updates.available" = "Versão %@ disponível";
+"settings.updates.update" = "Atualizar…";
 
 // Mac Audio section
 "settings.packet_length" = "Tamanho do pacote";

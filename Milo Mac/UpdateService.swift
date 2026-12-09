@@ -29,8 +29,23 @@ final class UpdateService {
         #endif
     }
 
+    /// What the last check found, whoever started it: the silent probe Settings runs when
+    /// it appears, the daily scheduled check, or the user's own.
+    enum Status: Equatable {
+        /// No check has finished yet (and never will in a Debug build).
+        case unknown
+        case checking
+        case upToDate
+        /// A newer release is on the feed: its display version ("0.1.6").
+        case available(String)
+        /// The feed could not be read (offline, GitHub unreachable, bad signature…).
+        case failed
+    }
+
     /// Mirrors `SPUUpdater.canCheckForUpdates` (false while a check is already running).
     private(set) var canCheckForUpdates = false
+
+    private(set) var status: Status = .unknown
 
     var automaticallyChecksForUpdates: Bool {
         get { access(keyPath: \.automaticallyChecksForUpdates); return updater.automaticallyChecksForUpdates }
@@ -52,6 +67,7 @@ final class UpdateService {
     }
 
     @ObservationIgnored private let userDriverDelegate = UserDriverDelegate()
+    @ObservationIgnored private let updaterDelegate = UpdaterDelegate()
     @ObservationIgnored private let controller: SPUStandardUpdaterController
     @ObservationIgnored private var canCheckObservation: NSKeyValueObservation?
 
@@ -60,7 +76,7 @@ final class UpdateService {
     private init() {
         controller = SPUStandardUpdaterController(
             startingUpdater: Self.isEnabled,
-            updaterDelegate: nil,
+            updaterDelegate: updaterDelegate,
             userDriverDelegate: userDriverDelegate
         )
         // KVO delivers on the thread that changed the value, which for Sparkle's updater
@@ -69,6 +85,16 @@ final class UpdateService {
         canCheckObservation = controller.updater.observe(\.canCheckForUpdates, options: [.initial, .new]) { [weak self] updater, _ in
             MainActor.assumeIsolated { self?.canCheckForUpdates = updater.canCheckForUpdates }
         }
+        updaterDelegate.onStatus = { [weak self] status in self?.status = status }
+    }
+
+    /// A check with no window, so Settings can say whether the installed version is the
+    /// latest instead of only naming it. The answer lands in `status` through the delegate.
+    /// Skipped while another check runs: that one reports to `status` too.
+    func checkSilently() {
+        guard Self.isEnabled, updater.canCheckForUpdates else { return }
+        status = .checking
+        updater.checkForUpdateInformation()
     }
 
     /// A check the user asked for: Sparkle shows its window whatever the outcome ("up to
@@ -79,6 +105,39 @@ final class UpdateService {
         NSLog("🔄 Update check requested by the user")
         NSApp.activate()
         updater.checkForUpdates()
+    }
+}
+
+/// Turns Sparkle's update cycle into a `UpdateService.Status`. Every kind of check goes
+/// through it, so a scheduled check or the user's own keeps Settings current as well.
+///
+/// `didFindValidUpdate` only notes the version; the cycle's end decides, because Sparkle
+/// reports "no update" as an error (`SUNoUpdateError`) and real failures the same way.
+@MainActor
+private final class UpdaterDelegate: NSObject, SPUUpdaterDelegate {
+    var onStatus: ((UpdateService.Status) -> Void)?
+    private var foundVersion: String?
+
+    func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
+        foundVersion = item.displayVersionString
+    }
+
+    func updater(_ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: (any Error)?) {
+        defer { foundVersion = nil }
+        if let error = error as NSError? {
+            let noUpdate = error.domain == SUSparkleErrorDomain && error.code == Int(SUError.noUpdateError.rawValue)
+            if noUpdate {
+                onStatus?(.upToDate)
+            } else if let foundVersion {
+                // Found, then e.g. the user cancelled the installation: still there to take.
+                onStatus?(.available(foundVersion))
+            } else {
+                NSLog("⚠️ Update check failed: \(error.localizedDescription)")
+                onStatus?(.failed)
+            }
+        } else if let foundVersion {
+            onStatus?(.available(foundVersion))
+        }
     }
 }
 

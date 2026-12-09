@@ -241,6 +241,44 @@ struct SettingsView: View {
             Toggle(L("settings.updates.automatic_check"), isOn: $updates.automaticallyChecksForUpdates)
             Toggle(L("settings.updates.automatic_download"), isOn: $updates.automaticallyDownloadsUpdates)
                 .disabled(!updates.automaticallyChecksForUpdates)
+            versionRow
+        }
+        // Each opening asks the feed, so the row says "up to date" only when it knows.
+        .onAppear { updates.checkSilently() }
+    }
+
+    /// The installed version, and what the last check made of it. Once the app is known to
+    /// be up to date there is nothing to press; the panel's footer still offers a check.
+    @ViewBuilder
+    private var versionRow: some View {
+        switch updates.status {
+        case .upToDate:
+            LabeledContent {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+                    .accessibilityHidden(true)
+            } label: {
+                Text(L("settings.updates.up_to_date"))
+                Text(updates.installedVersion)
+            }
+        case .available(let version):
+            LabeledContent {
+                Button(L("settings.updates.update")) {
+                    updates.checkForUpdates()
+                }
+                .disabled(!updates.canCheckForUpdates)
+            } label: {
+                Text(L("settings.updates.available", version))
+                Text(updates.installedVersion)
+            }
+        case .checking:
+            LabeledContent {
+                ProgressView().controlSize(.small)
+            } label: {
+                Text(L("settings.updates.installed_version"))
+                Text(updates.installedVersion)
+            }
+        case .unknown, .failed:
             LabeledContent {
                 Button(L("settings.updates.check_now")) {
                     updates.checkForUpdates()

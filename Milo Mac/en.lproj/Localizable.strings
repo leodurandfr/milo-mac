@@ -78,6 +78,9 @@
 "settings.updates.automatic_download" = "Download and install updates automatically";
 "settings.updates.installed_version" = "Installed version";
 "settings.updates.check_now" = "Check Now";
+"settings.updates.up_to_date" = "Milō is up to date";
+"settings.updates.available" = "Version %@ available";
+"settings.updates.update" = "Update…";
 
 // Mac Audio section
 "settings.packet_length" = "Packet Length";

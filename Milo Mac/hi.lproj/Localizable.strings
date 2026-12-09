@@ -78,6 +78,9 @@
 "settings.updates.automatic_download" = "अपडेट अपने-आप डाउनलोड और इंस्टॉल करें";
 "settings.updates.installed_version" = "इंस्टॉल किया गया वर्शन";
 "settings.updates.check_now" = "अभी जाँचें";
+"settings.updates.up_to_date" = "Milō अप टू डेट है";
+"settings.updates.available" = "वर्शन %@ उपलब्ध है";
+"settings.updates.update" = "अपडेट करें…";
 
 // Mac Audio section
 "settings.packet_length" = "पैकेट लंबाई";
