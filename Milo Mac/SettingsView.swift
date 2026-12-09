@@ -274,6 +274,7 @@ struct SettingsView: View {
         case .checking:
             LabeledContent {
                 ProgressView().controlSize(.small)
+                    .accessibilityLabel(L("settings.updates.checking"))
             } label: {
                 Text(L("settings.updates.installed_version"))
                 Text(updates.installedVersion)
@@ -285,7 +286,8 @@ struct SettingsView: View {
                 }
                 .disabled(!updates.canCheckForUpdates)
             } label: {
-                Text(L("settings.updates.installed_version"))
+                // The frontend's wording when its own check fails.
+                Text(L(updates.status == .failed ? "settings.updates.check_failed" : "settings.updates.installed_version"))
                 Text(updates.installedVersion)
             }
         }

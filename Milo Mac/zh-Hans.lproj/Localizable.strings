@@ -81,6 +81,8 @@
 "settings.updates.up_to_date" = "Milō 已是最新版本";
 "settings.updates.available" = "新版本 %@ 可用";
 "settings.updates.update" = "更新…";
+"settings.updates.check_failed" = "无法检查更新";
+"settings.updates.checking" = "正在检查…";
 
 // Mac Audio section
 "settings.packet_length" = "数据包长度";

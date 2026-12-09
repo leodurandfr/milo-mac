@@ -90,9 +90,11 @@ final class UpdateService {
 
     /// A check with no window, so Settings can say whether the installed version is the
     /// latest instead of only naming it. The answer lands in `status` through the delegate.
-    /// Skipped while another check runs: that one reports to `status` too.
+    /// Skipped while another check runs: that one reports to `status` too. Skipped as well
+    /// when the user turned automatic checks off: then the app asks the feed only when told
+    /// to, and the row keeps its "Check Now" button.
     func checkSilently() {
-        guard Self.isEnabled, updater.canCheckForUpdates else { return }
+        guard Self.isEnabled, updater.automaticallyChecksForUpdates, updater.canCheckForUpdates else { return }
         status = .checking
         updater.checkForUpdateInformation()
     }
@@ -127,7 +129,7 @@ private final class UpdaterDelegate: NSObject, SPUUpdaterDelegate {
         if let error = error as NSError? {
             let noUpdate = error.domain == SUSparkleErrorDomain && error.code == Int(SUError.noUpdateError.rawValue)
             if noUpdate {
-                onStatus?(.upToDate)
+                onStatus?(Self.skippedRelease(in: error).map { .available($0) } ?? .upToDate)
             } else if let foundVersion {
                 // Found, then e.g. the user cancelled the installation: still there to take.
                 onStatus?(.available(foundVersion))
@@ -137,7 +139,27 @@ private final class UpdaterDelegate: NSObject, SPUUpdaterDelegate {
             }
         } else if let foundVersion {
             onStatus?(.available(foundVersion))
+        } else {
+            // Ended with neither an update nor an error (an aborted probe): say nothing
+            // rather than leave the spinner of `checkSilently` up for good.
+            onStatus?(.unknown)
         }
+    }
+
+    /// "No update" also covers a release the user chose to skip, which is still newer than
+    /// what is installed: its display version, so the row does not call the app up to date.
+    /// A release this Mac cannot run (system too old or too new) is not one to offer.
+    private static func skippedRelease(in error: NSError) -> String? {
+        guard let latest = error.userInfo[SPULatestAppcastItemFoundKey] as? SUAppcastItem,
+              let installed = Bundle.main.infoDictionary?["CFBundleVersion"] as? String
+        else { return nil }
+        let reason = (error.userInfo[SPUNoUpdateFoundReasonKey] as? NSNumber)
+            .flatMap { SPUNoUpdateFoundReason(rawValue: $0.int32Value) }
+        let runnable = reason == nil || reason == .unknown || reason == .onLatestVersion
+        guard runnable,
+              SUStandardVersionComparator.default.compareVersion(latest.versionString, toVersion: installed) == .orderedDescending
+        else { return nil }
+        return latest.displayVersionString
     }
 }
 

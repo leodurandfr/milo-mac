@@ -81,6 +81,8 @@
 "settings.updates.up_to_date" = "Milō est à jour";
 "settings.updates.available" = "Version %@ disponible";
 "settings.updates.update" = "Mettre à jour…";
+"settings.updates.check_failed" = "Vérification impossible";
+"settings.updates.checking" = "Vérification…";
 
 // Mac Audio section
 "settings.packet_length" = "Longueur de paquet";
