@@ -127,7 +127,7 @@ See *Concurrency* for the serialization rule on `RocVADDevice` — it is the one
 
 ## Localization
 
-Always use `L("key")` (`LocalizationHelper.swift`) — never `NSLocalizedString` directly. Any new string must be added to **all 8** `*.lproj/Localizable.strings` (`en`, `fr`, `de`, `es`, `it`, `pt-PT`, `hi`, `zh-Hans`). The 8 files are kept byte-aligned: same keys, same order, same `// MARK:` sections, same line numbers (currently 121 lines each). A key-parity diff across them should come back empty.
+Always use `L("key")` (`LocalizationHelper.swift`) — never `NSLocalizedString` directly. Any new string must be added to **all 8** `*.lproj/Localizable.strings` (`en`, `fr`, `de`, `es`, `it`, `pt-PT`, `hi`, `zh-Hans`). The 8 files are kept byte-aligned: same keys, same order, same `// MARK:` sections, same line numbers (currently 122 lines each). A key-parity diff across them should come back empty.
 
 **The Milō web frontend is the reference for wording.** `leodurandfr/Milo` → `frontend/src/locales/*.json` (same 8 languages: `english`, `french`, `german`, `spanish`, `italian`, `portuguese`, `hindi`, `chinese`). When a string names something the web UI also names — a source, a feature, a music-library section, a settings label — reuse the frontend's translation verbatim rather than inventing one. Its conventions apply here too:
 

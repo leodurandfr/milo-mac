@@ -237,8 +237,9 @@ struct MiloPanelView: View {
 
     /// The inset under the last row, above the panel's bottom edge.
     ///
-    /// The footer (option-click) ends on text, like "Sound"; without it, the last row
-    /// is Equalizer — a row with a badge, which needs a little more air.
+    /// Connected, the panel ends on text — "Open Milō Interface…", or the option-click footer
+    /// below it —, like "Sound". Disconnected and without the footer, the last row is the
+    /// disconnected row, with its icon, which needs a little more air.
     ///
     /// NIL in the station list: it is the ScrollView that carries this inset, inside its
     /// scrolling content (see `radioContent`). Placed here, it would have stopped the ScrollView
@@ -247,7 +248,8 @@ struct MiloPanelView: View {
     private func bottomInset(for route: PanelRoute) -> CGFloat {
         switch route {
         case .root:
-            store.showsPreferences ? PanelMetrics.bottomInset : PanelMetrics.bottomInsetIconRow
+            store.showsPreferences || store.isConnected
+                ? PanelMetrics.bottomInset : PanelMetrics.bottomInsetIconRow
         case .radioStations:
             stations.isEmpty ? PanelMetrics.bottomInset : 0
         case .musicLibrarySearch:
@@ -321,6 +323,13 @@ struct MiloPanelView: View {
                         MultiroomAccordion(store: store)
                     }
                 }
+            }
+
+            // Milō's own web interface, in a window of its own — the panel's last row, like
+            // "Sound Settings…" closing the system's Sound module.
+            PanelDivider()
+            FooterRow(title: L("menu.open_interface")) {
+                store.openWebInterface()
             }
         } else {
             DisconnectedRow()

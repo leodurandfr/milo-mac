@@ -7,6 +7,7 @@
 "menu.title" = "Milō";
 "menu.audio_sources.title" = "Saída";
 "menu.features.title" = "Funcionalidades";
+"menu.open_interface" = "Abrir a interface do Milō…";
 
 // MARK: - Audio Sources
 "source.spotify" = "Spotify";

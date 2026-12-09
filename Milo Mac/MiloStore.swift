@@ -695,6 +695,12 @@ final class MiloStore {
         connectionManager.apiService?.radioFaviconURL(for: favicon)
     }
 
+    /// Opens Milō's web interface in its own window (the panel's last row).
+    func openWebInterface() {
+        guard let url = connectionManager.apiService?.webInterfaceURL else { return }
+        WebInterfaceWindowPresenter.show(url: url)
+    }
+
     /// The identifier of the station currently playing, or nil.
     var playingRadioStationId: String? {
         guard let state, state.source == "radio", state.session?.phase == .playing,

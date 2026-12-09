@@ -123,8 +123,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         window = nil
         hostingController = nil
         // Back to a menu-bar-only app: the Dock icon borrowed by `bringToFront` goes away
-        // with the window that justified it.
-        NSApp.setActivationPolicy(.accessory)
+        // with the window that justified it — unless the web interface's window is still open.
+        AppActivation.windowWillClose(notification.object as? NSWindow)
         onClose?()
     }
 }
