@@ -72,6 +72,8 @@
 "settings.launch_at_login" = "Avvia all'avvio del Mac";
 "settings.volume_hud_all_changes" = "Mostra la notifica del volume";
 "settings.volume_hud_all_changes.description" = "A ogni modifica, comprese quelle effettuate fuori da Milō Mac.";
+"settings.web_interface_scale" = "Dimensione dell'interfaccia";
+"settings.web_interface_scale.description" = "Nella finestra dell'interfaccia di Milō su questo Mac.";
 
 // Updates section
 "settings.updates" = "Aggiornamenti";

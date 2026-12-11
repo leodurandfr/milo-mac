@@ -32,13 +32,51 @@ enum WebInterfaceWindowPresenter {
         created.onClose = { controller = nil }
         created.showWindow()
     }
+
+    /// Settings changed the zoom: an open window follows at once.
+    static func zoomDidChange() {
+        controller?.applyZoom()
+    }
+}
+
+/// How large the Milō interface is drawn in its window, chosen in Settings
+/// ("Interface size"). It is the web view's `pageZoom`, the same thing as ⌘+/⌘− in a
+/// browser: the page lays itself out for a viewport of `window size ÷ zoom` CSS pixels.
+///
+/// Local to this Mac, and unrelated to the backend's `ui_scale`: that one is the device
+/// scale factor of Milō's own touchscreen kiosk, which this window must not change.
+@MainActor
+enum WebInterfaceZoom {
+    /// Stops rather than a continuous range, like the frontend's own scale presets. The top
+    /// one is bounded by the window's minimum width (1024 CSS px × zoom, see
+    /// `WebInterfaceWindowController.minimumContentSize`): 1.25 already asks for 1280 pt,
+    /// and a 13-inch MacBook Air is 1470 pt wide at its default resolution.
+    static let presets: [Double] = [0.8, 0.9, 1.0, 1.1, 1.15, 1.2, 1.25]
+
+    static var current: Double {
+        let stored = UserDefaults.standard.double(forKey: DefaultsKey.webInterfaceZoom)
+        // 0 when never set; anything off the list (an older stop, a hand edit) falls back.
+        return presets.contains(stored) ? stored : 1.0
+    }
+
+    static func set(_ zoom: Double) {
+        guard presets.contains(zoom), zoom != current else { return }
+        UserDefaults.standard.set(zoom, forKey: DefaultsKey.webInterfaceZoom)
+        WebInterfaceWindowPresenter.zoomDidChange()
+    }
 }
 
 @MainActor
 final class WebInterfaceWindowController: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate {
     /// The frontend's desktop layout starts at 1024 px wide (see the type's comment above).
-    private static let minimumContentSize = NSSize(width: 1024, height: 640)
-    private static let defaultContentSize = NSSize(width: 1280, height: 800)
+    /// Those are CSS pixels, so the window's minimum in points grows with the zoom.
+    private static func minimumContentSize(zoom: Double) -> NSSize {
+        NSSize(width: (1024 * zoom).rounded(.up), height: (640 * zoom).rounded(.up))
+    }
+
+    private static func defaultContentSize(zoom: Double) -> NSSize {
+        NSSize(width: (1280 * zoom).rounded(), height: (800 * zoom).rounded())
+    }
     private static let frameAutosaveName = "MiloWebInterfaceWindow"
 
     private let url: URL
@@ -57,8 +95,11 @@ final class WebInterfaceWindowController: NSObject, NSWindowDelegate, WKNavigati
             return
         }
 
-        let webView = WKWebView(frame: NSRect(origin: .zero, size: Self.defaultContentSize),
+        let zoom = WebInterfaceZoom.current
+        let defaultSize = Self.defaultContentSize(zoom: zoom)
+        let webView = WKWebView(frame: NSRect(origin: .zero, size: defaultSize),
                                 configuration: WKWebViewConfiguration())
+        webView.pageZoom = zoom
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.allowsBackForwardNavigationGestures = false
@@ -77,7 +118,7 @@ final class WebInterfaceWindowController: NSObject, NSWindowDelegate, WKNavigati
         container.addSubview(dragStrip)
 
         let window = NSWindow(
-            contentRect: NSRect(origin: .zero, size: Self.defaultContentSize),
+            contentRect: NSRect(origin: .zero, size: defaultSize),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered,
             defer: false)
@@ -86,7 +127,7 @@ final class WebInterfaceWindowController: NSObject, NSWindowDelegate, WKNavigati
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.contentView = container
-        window.contentMinSize = Self.minimumContentSize
+        window.contentMinSize = Self.minimumContentSize(zoom: zoom)
         window.isReleasedWhenClosed = false
         window.delegate = self
         window.tabbingMode = .disallowed
@@ -96,6 +137,9 @@ final class WebInterfaceWindowController: NSObject, NSWindowDelegate, WKNavigati
             window.center()
         }
         window.setFrameAutosaveName(Self.frameAutosaveName)
+        // The saved frame may come from a smaller zoom, and AppKit does not hold a restored
+        // frame to `contentMinSize`.
+        growToMinimumSize(window)
 
         self.window = window
         self.webView = webView
@@ -104,6 +148,41 @@ final class WebInterfaceWindowController: NSObject, NSWindowDelegate, WKNavigati
         // before the page loads, so it is there from the first frame.
         installButtonsPill()
         webView.load(URLRequest(url: url))
+    }
+
+    // MARK: - Zoom
+
+    /// Applies the zoom chosen in Settings to the open window: the page, its minimum size
+    /// (growing the window if it is now below it) and the pill, whose CSS pixels shrink or
+    /// grow with the zoom while the buttons it sits under stay put.
+    fileprivate func applyZoom() {
+        guard let window, let webView else { return }
+        let zoom = WebInterfaceZoom.current
+        window.contentMinSize = Self.minimumContentSize(zoom: zoom)
+        growToMinimumSize(window)
+        webView.pageZoom = zoom
+        installButtonsPill()
+    }
+
+    /// Grows the window to its minimum content size, keeping its top-left corner where it
+    /// is, then nudges it back on screen if that pushed it past the right or bottom edge.
+    private func growToMinimumSize(_ window: NSWindow) {
+        // Full screen fills the screen whatever the zoom; it is left alone.
+        guard !window.styleMask.contains(.fullScreen) else { return }
+        let minimum = window.contentMinSize
+        let content = window.contentRect(forFrameRect: window.frame)
+        guard content.width < minimum.width || content.height < minimum.height else { return }
+
+        var grown = content
+        grown.size.width = max(content.width, minimum.width)
+        grown.size.height = max(content.height, minimum.height)
+        grown.origin.y = content.maxY - grown.height
+        var frame = window.frameRect(forContentRect: grown)
+        if let visible = (window.screen ?? NSScreen.main)?.visibleFrame {
+            frame.origin.x = max(visible.minX, min(frame.minX, visible.maxX - frame.width))
+            frame.origin.y = max(visible.minY, min(frame.minY, visible.maxY - frame.height))
+        }
+        window.setFrame(frame, display: true)
     }
 
     // MARK: - The pill under the window buttons
@@ -129,27 +208,43 @@ final class WebInterfaceWindowController: NSObject, NSWindowDelegate, WKNavigati
     ///
     /// The title bar is drawn above the page, so AppKit keeps drawing and handling the
     /// buttons on top of the pill as usual (hover symbols, option-click on the green one).
+    ///
+    /// Called again when the zoom changes: the script is replaced for the next page loads
+    /// and run once on the page already there, which updates the existing pill in place.
     private func installButtonsPill() {
-        guard let frame = buttonsPillFrame(), let webView else { return }
+        guard let points = buttonsPillFrame(), let webView else { return }
+        // The buttons are in points; the page counts CSS pixels, which the zoom scales.
+        let zoom = webView.pageZoom
+        let frame = CGRect(x: points.minX / zoom, y: points.minY / zoom,
+                           width: points.width / zoom, height: points.height / zoom)
         let script = """
         (() => {
-          if (document.getElementById('\(Self.buttonsPillID)')) return;
-          const pill = document.createElement('div');
-          pill.id = '\(Self.buttonsPillID)';
-          pill.className = 'glass-shell';
-          pill.setAttribute('aria-hidden', 'true');
+          let pill = document.getElementById('\(Self.buttonsPillID)');
+          if (!pill) {
+            pill = document.createElement('div');
+            pill.id = '\(Self.buttonsPillID)';
+            pill.className = 'glass-shell';
+            pill.setAttribute('aria-hidden', 'true');
+            document.body.appendChild(pill);
+          }
+          const display = pill.style.display;
           pill.style.cssText = 'position: fixed; left: \(frame.minX)px; top: \(frame.minY)px; '
             + 'width: \(frame.width)px; height: \(frame.height)px; '
             + 'border-radius: \(frame.height / 2)px; pointer-events: none; z-index: 2147483647;';
-          document.body.appendChild(pill);
+          pill.style.display = display;
         })();
         """
-        webView.configuration.userContentController.addUserScript(
+        let contentController = webView.configuration.userContentController
+        contentController.removeAllUserScripts()
+        contentController.addUserScript(
             WKUserScript(source: script, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        if webView.url != nil {
+            webView.evaluateJavaScript(script)
+        }
     }
 
-    /// The buttons' bounds plus the padding, in the page's coordinates (from the top-left,
-    /// in CSS pixels, which are points at the default zoom). Anchored to the top-left like
+    /// The buttons' bounds plus the padding, from the content view's top-left, in points
+    /// (CSS pixels only at 100 %: `installButtonsPill` divides by the zoom). Anchored to the top-left like
     /// the buttons themselves, so a resize never moves it.
     private func buttonsPillFrame() -> CGRect? {
         guard let window, let container = window.contentView else { return nil }

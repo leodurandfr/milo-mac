@@ -72,6 +72,8 @@
 "settings.launch_at_login" = "Beim Mac-Start öffnen";
 "settings.volume_hud_all_changes" = "Lautstärkebenachrichtigung anzeigen";
 "settings.volume_hud_all_changes.description" = "Bei jeder Änderung, auch bei Änderungen außerhalb von Milō Mac.";
+"settings.web_interface_scale" = "Größe der Oberfläche";
+"settings.web_interface_scale.description" = "Im Fenster der Milō-Oberfläche auf diesem Mac.";
 
 // Updates section
 "settings.updates" = "Aktualisierungen";

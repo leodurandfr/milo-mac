@@ -9,6 +9,9 @@ enum DefaultsKey {
     static let showVolumeHUDOnAllChanges = "ShowVolumeHUDOnAllChanges"
     static let hotkeyVolumeDeltaDb = "HotkeyVolumeDeltaDb"
 
+    /// The zoom of the Milō interface window (`WebInterfaceZoom`); absent means 100 %.
+    static let webInterfaceZoom = "WebInterfaceZoom"
+
     /// Whether the volume shortcuts are wanted. Registered to `true` (see
     /// `registerFactoryDefaults`), so they are on out of the box; only an explicit
     /// switch-off in Settings ever writes `false`.

@@ -16,6 +16,7 @@ final class SettingsViewModel {
     var hotkeysEnabled: Bool
     var volumeDelta: Double
     var showVolumeHUDOnAllChanges: Bool
+    var webInterfaceZoom: Double
 
     /// Whether macOS currently lets the shortcuts read the keyboard.
     ///
@@ -54,6 +55,7 @@ final class SettingsViewModel {
         self.volumeDelta = hotkeyManager?.volumeDeltaDb ?? 3
         self.isAccessibilityTrusted = GlobalHotkeyManager.isAccessibilityTrusted
         self.showVolumeHUDOnAllChanges = UserDefaults.standard.bool(forKey: DefaultsKey.showVolumeHUDOnAllChanges)
+        self.webInterfaceZoom = WebInterfaceZoom.current
 
         // A quick test (is the binary there) so the window's opening is not blocked —
         // `roc-vad info` goes through gRPC and can take several seconds; the real driver
@@ -110,6 +112,10 @@ final class SettingsViewModel {
 
     func updateVolumeDelta() {
         hotkeyManager?.volumeDeltaDb = volumeDelta
+    }
+
+    func updateWebInterfaceZoom() {
+        WebInterfaceZoom.set(webInterfaceZoom)
     }
 
     func toggleShowVolumeHUD() {
@@ -177,6 +183,20 @@ struct SettingsView: View {
                 }
                 .onChange(of: vm.showVolumeHUDOnAllChanges) { _, _ in
                     vm.toggleShowVolumeHUD()
+                }
+
+                // The Milō interface window's zoom (see `WebInterfaceZoom`).
+                Picker(selection: $vm.webInterfaceZoom) {
+                    ForEach(WebInterfaceZoom.presets, id: \.self) { zoom in
+                        Text(zoom.formatted(.percent.precision(.fractionLength(0))))
+                            .tag(zoom)
+                    }
+                } label: {
+                    Text(L("settings.web_interface_scale"))
+                    Text(L("settings.web_interface_scale.description"))
+                }
+                .onChange(of: vm.webInterfaceZoom) { _, _ in
+                    vm.updateWebInterfaceZoom()
                 }
 
                 Toggle(L("settings.hotkeys"), isOn: $vm.hotkeysEnabled)

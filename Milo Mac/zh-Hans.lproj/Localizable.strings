@@ -72,6 +72,8 @@
 "settings.launch_at_login" = "Mac 启动时运行";
 "settings.volume_hud_all_changes" = "显示音量通知";
 "settings.volume_hud_all_changes.description" = "每次音量变化时，包括 Milō Mac 外部的变化。";
+"settings.web_interface_scale" = "界面大小";
+"settings.web_interface_scale.description" = "在此 Mac 上的 Milō 界面窗口中。";
 
 // Updates section
 "settings.updates" = "更新";
