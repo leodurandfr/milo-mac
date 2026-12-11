@@ -67,7 +67,8 @@ enum WebInterfaceZoom {
 }
 
 @MainActor
-final class WebInterfaceWindowController: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate {
+final class WebInterfaceWindowController: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate,
+                                          WKScriptMessageHandler {
     /// The frontend's desktop layout starts at 1024 px wide (see the type's comment above).
     /// Those are CSS pixels, so the window's minimum in points grows with the zoom.
     private static func minimumContentSize(zoom: Double) -> NSSize {
@@ -110,7 +111,8 @@ final class WebInterfaceWindowController: NSObject, NSWindowDelegate, WKNavigati
 
         // The page takes every click, so the window would have nothing left to be dragged
         // by: this strip, over the top of the page, gives it one. It is as tall as the band
-        // the window buttons sit in, where the page puts nothing interactive.
+        // the window buttons sit in, where the page puts nothing interactive. The rest of
+        // the page's background moves the window too, through the page (`installBackgroundDrag`).
         let dragStrip = WindowDragStrip(frame: NSRect(
             x: 0, y: container.bounds.height - WindowDragStrip.height,
             width: container.bounds.width, height: WindowDragStrip.height))
@@ -143,6 +145,7 @@ final class WebInterfaceWindowController: NSObject, NSWindowDelegate, WKNavigati
 
         self.window = window
         self.webView = webView
+        installBackgroundDrag()
         bringToFront(window)
         // On screen, the title bar has its final layout: the pill can be fitted to the buttons
         // before the page loads, so it is there from the first frame.
@@ -235,7 +238,11 @@ final class WebInterfaceWindowController: NSObject, NSWindowDelegate, WKNavigati
         })();
         """
         let contentController = webView.configuration.userContentController
+        // There is no removing one script: all go, and the background drag's comes back.
         contentController.removeAllUserScripts()
+        contentController.addUserScript(
+            WKUserScript(source: Self.backgroundDragScript, injectionTime: .atDocumentStart,
+                         forMainFrameOnly: true))
         contentController.addUserScript(
             WKUserScript(source: script, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         if webView.url != nil {
@@ -288,10 +295,115 @@ final class WebInterfaceWindowController: NSObject, NSWindowDelegate, WKNavigati
     }
 
     func windowWillClose(_ notification: Notification) {
+        removeBackgroundDrag()
         window = nil
         AppActivation.windowWillClose(notification.object as? NSWindow)
         onClose?()
     }
+
+    // MARK: - Dragging the window by the page's background
+
+    private static let backgroundDragMessage = "miloWindowDrag"
+
+    /// The last left mouse-down in this window: `performDrag(with:)` wants the event that
+    /// began the drag, and by the time the page has said it landed on its background, AppKit
+    /// has already handed that event to the web view.
+    private var lastMouseDown: NSEvent?
+    private var mouseDownMonitor: Any?
+
+    /// A mouse-down on the page's background moves the window, as on any Mac window whose
+    /// content is its own title bar (Music, Weather).
+    ///
+    /// Only the page knows what lies under the pointer, and a WKWebView answers
+    /// asynchronously, so the page reports it: the script below sees the mouse-down first (a
+    /// capture listener on `window`) and posts a message when nothing it would act on lies
+    /// under it. The message arrives a few milliseconds later, the button still down, and the
+    /// window takes over the drag from the mouse-down kept here.
+    private func installBackgroundDrag() {
+        guard let window, let webView else { return }
+        // Weakly: the content controller keeps its handlers, and this controller keeps the
+        // web view that keeps the content controller.
+        let contentController = webView.configuration.userContentController
+        contentController.add(WeakScriptMessageHandler(self), name: Self.backgroundDragMessage)
+        // `installButtonsPill` replaces every user script, so it adds this one back as well.
+        contentController.addUserScript(
+            WKUserScript(source: Self.backgroundDragScript, injectionTime: .atDocumentStart,
+                         forMainFrameOnly: true))
+        mouseDownMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self, weak window] event in
+            MainActor.assumeIsolated {
+                if let window, event.window === window {
+                    self?.lastMouseDown = event
+                }
+            }
+            return event
+        }
+    }
+
+    private func removeBackgroundDrag() {
+        if let mouseDownMonitor {
+            NSEvent.removeMonitor(mouseDownMonitor)
+        }
+        mouseDownMonitor = nil
+        lastMouseDown = nil
+        webView?.configuration.userContentController
+            .removeScriptMessageHandler(forName: Self.backgroundDragMessage)
+    }
+
+    func userContentController(_ userContentController: WKUserContentController,
+                               didReceive message: WKScriptMessage) {
+        guard message.name == Self.backgroundDragMessage,
+              let window, let mouseDown = lastMouseDown,
+              !window.styleMask.contains(.fullScreen),
+              // Released already (a quick click): there is nothing left to drag.
+              NSEvent.pressedMouseButtons & 1 != 0,
+              // Only the mouse-down the page is answering, never an old one.
+              ProcessInfo.processInfo.systemUptime - mouseDown.timestamp < 1
+        else { return }
+        lastMouseDown = nil
+        window.performDrag(with: mouseDown)
+    }
+
+    /// Decides, in the page, whether a mouse-down landed on the background. Not when it
+    /// lands on anything the frontend acts on:
+    ///
+    /// - a control, a link, a field, anything focusable or with an ARIA role;
+    /// - an element with a Vue listener on it or on an ancestor (`_vei`, where Vue 3 keeps an
+    ///   element's listeners): most of the frontend's tappable rows and cards are plain
+    ///   `div`s with an `@click`, which nothing else tells apart from the background;
+    /// - a pointer other than the arrow, which the page sets over what it makes clickable;
+    /// - an open modal (its backdrop closes it, its body scrolls) and Lyrics, which owns
+    ///   its swipes;
+    /// - the bottom `.swipe-reveal-band`: a drag up from there opens the Dock (a mouse too,
+    ///   from a document-level listener), so it must stay the page's.
+    ///
+    /// Anything that is not recognised stays the page's: a background it misses only does
+    /// not move the window, while a control taken for background would stop working.
+    private static let backgroundDragScript = """
+    (() => {
+      const interactive = 'a, button, input, select, textarea, label, summary, video, audio, '
+        + 'iframe, [contenteditable]:not([contenteditable="false"]), [tabindex], [role], '
+        + '[draggable="true"], .modal-overlay, .lyrics-view, .sleep-shield';
+      const hasVueListener = (el) => {
+        for (let node = el; node && node !== document.documentElement; node = node.parentElement) {
+          if (node._vei && Object.values(node._vei).some(Boolean)) return true;
+        }
+        return false;
+      };
+      const inRevealBand = (x, y) => [...document.querySelectorAll('.swipe-reveal-band')].some((band) => {
+        const r = band.getBoundingClientRect();
+        return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+      });
+      window.addEventListener('mousedown', (e) => {
+        if (e.button !== 0 || e.detail > 1 || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+        const target = e.target instanceof Element ? e.target : null;
+        if (!target || target.closest(interactive) || hasVueListener(target)) return;
+        const cursor = getComputedStyle(target).cursor;
+        if (cursor !== 'auto' && cursor !== 'default') return;
+        if (inRevealBand(e.clientX, e.clientY)) return;
+        window.webkit?.messageHandlers?.\(WebInterfaceWindowController.backgroundDragMessage)?.postMessage(null);
+      }, true);
+    })();
+    """
 
     // MARK: - Links that leave Milō
 
@@ -355,6 +467,22 @@ private final class WindowDragStrip: NSView {
         case "None": break
         default: window?.performZoom(nil)
         }
+    }
+}
+
+/// Holds the controller weakly for `WKUserContentController`, which keeps its message
+/// handlers strongly.
+@MainActor
+private final class WeakScriptMessageHandler: NSObject, WKScriptMessageHandler {
+    private weak var target: WKScriptMessageHandler?
+
+    init(_ target: WKScriptMessageHandler) {
+        self.target = target
+    }
+
+    func userContentController(_ userContentController: WKUserContentController,
+                               didReceive message: WKScriptMessage) {
+        target?.userContentController(userContentController, didReceive: message)
     }
 }
 
