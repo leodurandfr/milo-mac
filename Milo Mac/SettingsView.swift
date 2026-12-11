@@ -212,11 +212,18 @@ struct SettingsView: View {
 
                     // Six stops, so every one of them gets a tick: the step is a value the
                     // user picks exactly, not a position they aim at.
+                    // A grouped Form never draws `currentValueLabel` (it only feeds
+                    // VoiceOver), so the chosen value is the label's second line, the
+                    // subtitle the Form draws under the title.
                     Slider(
                         value: $vm.volumeDelta,
                         in: 1...6,
                         step: 1,
-                        label: { Text(L("settings.volume_increment")) },
+                        label: {
+                            Text(L("settings.volume_increment"))
+                            Text("\(Int(vm.volumeDelta)) dB")
+                                .monospacedDigit()
+                        },
                         currentValueLabel: { Text("\(Int(vm.volumeDelta)) dB") },
                         minimumValueLabel: { Text("1 dB") },
                         maximumValueLabel: { Text("6 dB") },
