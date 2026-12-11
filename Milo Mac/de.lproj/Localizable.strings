@@ -95,6 +95,8 @@
 
 // MARK: - Connection Status
 "status.disconnected" = "Milō ist nicht eingeschaltet";
+"status.secure_input" = "Lautstärke-Kurzbefehle durch Secure Input blockiert (%@)";
+"status.secure_input.unknown" = "Lautstärke-Kurzbefehle durch Secure Input blockiert";
 
 // MARK: - Setup/Installation - Main Titles
 "setup.installation.title" = "Milō Mac-Installation";

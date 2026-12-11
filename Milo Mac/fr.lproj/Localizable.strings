@@ -95,6 +95,8 @@
 
 // MARK: - Connection Status
 "status.disconnected" = "Milō n'est pas allumé";
+"status.secure_input" = "Raccourcis volume bloqués par Secure Input (%@)";
+"status.secure_input.unknown" = "Raccourcis volume bloqués par Secure Input";
 
 // MARK: - Setup/Installation - Main Titles
 "setup.installation.title" = "Installation Milō Mac";

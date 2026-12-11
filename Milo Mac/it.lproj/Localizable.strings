@@ -95,6 +95,8 @@
 
 // MARK: - Connection Status
 "status.disconnected" = "Milō non è acceso";
+"status.secure_input" = "Scorciatoie volume bloccate da Secure Input (%@)";
+"status.secure_input.unknown" = "Scorciatoie volume bloccate da Secure Input";
 
 // MARK: - Setup/Installation - Main Titles
 "setup.installation.title" = "Installazione Milō Mac";

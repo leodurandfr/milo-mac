@@ -216,6 +216,12 @@ final class MiloStore {
     /// (Settings, Quit) only appears then. Set by MenuBarShell on opening.
     var showsPreferences = false
 
+    /// The app holding Secure Input, when it is blocking the ⌥↑/↓ shortcuts. Refreshed by
+    /// MenuBarShell on every opening — the only moment the warning can be read — so no
+    /// watch runs in the background. `nil` also whenever the shortcuts are not armed:
+    /// Secure Input only matters to a tap that would otherwise be listening.
+    var secureInputHolder: SecureInput.Holder?
+
     /// True when the multiroom sub-section is expanded under the Multiroom row.
     ///
     /// In the store, and not in the view's local `@State`, for two reasons: `MenuBarShell`

@@ -95,6 +95,8 @@
 
 // MARK: - Connection Status
 "status.disconnected" = "Milō चालू नहीं है";
+"status.secure_input" = "वॉल्यूम शॉर्टकट Secure Input द्वारा अवरुद्ध (%@)";
+"status.secure_input.unknown" = "वॉल्यूम शॉर्टकट Secure Input द्वारा अवरुद्ध";
 
 // MARK: - Setup/Installation - Main Titles
 "setup.installation.title" = "Milō Mac इंस्टॉलेशन";

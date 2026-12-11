@@ -280,6 +280,11 @@ struct MiloPanelView: View {
             }
             VolumeRow(store: store)
 
+            // Under the slider: it is the volume the shortcuts can no longer reach.
+            if let holder = store.secureInputHolder {
+                SecureInputWarningRow(holder: holder)
+            }
+
             let sources = AudioSourceCatalog.ordered(enabledApps: store.enabledApps)
             if !sources.isEmpty {
                 PanelDivider()

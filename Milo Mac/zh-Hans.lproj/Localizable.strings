@@ -95,6 +95,8 @@
 
 // MARK: - Connection Status
 "status.disconnected" = "Milō 未开机";
+"status.secure_input" = "音量快捷键被 Secure Input 阻止（%@）";
+"status.secure_input.unknown" = "音量快捷键被 Secure Input 阻止";
 
 // MARK: - Setup/Installation - Main Titles
 "setup.installation.title" = "Milō Mac 安装";

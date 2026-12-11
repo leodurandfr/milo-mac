@@ -1815,6 +1815,35 @@ struct DisconnectedRow: View {
     }
 }
 
+/// Shown under the volume slider while another app's Secure Input keeps the ⌥↑/↓ tap
+/// deaf. Information, not a command — so no hover — but set apart in the same grey card
+/// as the multiroom sub-section (`MultiroomMetrics`), behind a text-style ⚠︎ sign,
+/// so it reads as a notice rather than as one more row.
+struct SecureInputWarningRow: View {
+    let holder: SecureInput.Holder
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: MultiroomMetrics.gap) {
+            // U+26A0 + VS15: the text-presentation glyph, never the colour emoji.
+            Text("\u{26A0}\u{FE0E}")
+            Text(holder.appName.map { L("status.secure_input", $0) }
+                 ?? L("status.secure_input.unknown"))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(.secondary)
+        .font(.system(size: 12))
+        .padding(.horizontal, MultiroomMetrics.rowHInset)
+        .padding(.vertical, MultiroomMetrics.rowVInset + 2)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(MultiroomMetrics.cardFill)
+        .clipShape(RoundedRectangle(cornerRadius: MultiroomMetrics.cardCornerRadius,
+                                    style: .continuous))
+        .padding(.horizontal, MultiroomMetrics.cardHInset)
+        .padding(.vertical, MultiroomMetrics.gapAboveCards)
+        .frame(width: MenuRowMetrics.width, alignment: .leading)
+    }
+}
+
 // MARK: - Shared building blocks
 
 /// A clickable row with its hover highlight.

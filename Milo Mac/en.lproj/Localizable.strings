@@ -95,6 +95,8 @@
 
 // MARK: - Connection Status
 "status.disconnected" = "Milō is not powered on";
+"status.secure_input" = "Volume shortcuts blocked by Secure Input (%@)";
+"status.secure_input.unknown" = "Volume shortcuts blocked by Secure Input";
 
 // MARK: - Setup/Installation - Main Titles
 "setup.installation.title" = "Milō Mac Installation";

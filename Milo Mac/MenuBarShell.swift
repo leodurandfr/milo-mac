@@ -531,9 +531,14 @@ final class MenuBarShell: NSObject, NSWindowDelegate {
         lastNowPlayingPresence = store.nowPlaying != nil
         store.nowPlayingRevealFraction = lastNowPlayingPresence ? 1 : 0
 
-        positionPanel()
-
         armAccessibilityPromptIfNeeded()
+
+        // After arming (the tap may have just been armed above), before measuring: the
+        // warning row changes the panel's height.
+        store.secureInputHolder = store.hotkeyManager?.isMonitoring == true
+            ? SecureInput.currentHolder() : nil
+
+        positionPanel()
 
         // The app is in .accessory policy: it is not active when clicking in the menu bar,
         // so the window would open **non-key** and its material would render in its
