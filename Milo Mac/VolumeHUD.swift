@@ -400,7 +400,10 @@ final class VolumeHUD {
               let fillLabel = fillLabel else { return }
 
         // --- Text update (only when the rounded dB value changes) ---
-        let volumeText = "\(Int(round(volumeDb))) dB"
+        // Rounded the way Milō's web UI rounds it (JavaScript's `Math.round`: halves go up,
+        // -69.5 → -69). Swift's `round` sends halves away from zero (-69.5 → -70), which
+        // showed 1 dB less than Milō whenever the backend's volume sat on a half.
+        let volumeText = "\(Int((volumeDb + 0.5).rounded(.down))) dB"
         if volumeText != lastRenderedText {
             lastRenderedText = volumeText
             volumeLabel.attributedStringValue = NSAttributedString(string: volumeText, attributes: labelAttributes)
